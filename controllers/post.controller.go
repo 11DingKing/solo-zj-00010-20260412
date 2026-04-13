@@ -11,11 +11,12 @@ import (
 )
 
 type PostController struct {
-	postService services.PostService
+	postService    services.PostService
+	commentService services.CommentService
 }
 
-func NewPostController(postService services.PostService) PostController {
-	return PostController{postService}
+func NewPostController(postService services.PostService, commentService services.CommentService) PostController {
+	return PostController{postService, commentService}
 }
 
 func (pc *PostController) CreatePost(ctx *gin.Context) {
@@ -73,6 +74,12 @@ func (pc *PostController) FindPostById(ctx *gin.Context) {
 		return
 	}
 
+	commentCount, err := pc.commentService.CountCommentsByPostId(postId)
+	if err != nil {
+		commentCount = 0
+	}
+	post.CommentCount = commentCount
+
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": post})
 }
 
@@ -96,6 +103,13 @@ func (pc *PostController) FindPosts(ctx *gin.Context) {
 	if err != nil {
 		ctx.JSON(http.StatusBadGateway, gin.H{"status": "fail", "message": err.Error()})
 		return
+	}
+
+	for i := range posts {
+		commentCount, err := pc.commentService.CountCommentsByPostId(posts[i].Id.Hex())
+		if err == nil {
+			posts[i].CommentCount = commentCount
+		}
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "results": len(posts), "data": posts})

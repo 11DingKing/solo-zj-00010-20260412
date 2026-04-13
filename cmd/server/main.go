@@ -38,11 +38,15 @@ var (
 	AuthController      controllers.AuthController
 	AuthRouteController routes.AuthRouteController
 
-	// 👇 Create the Post Variables
 	postService         services.PostService
 	PostController      controllers.PostController
 	postCollection      *mongo.Collection
 	PostRouteController routes.PostRouteController
+
+	commentService         services.CommentService
+	CommentController      controllers.CommentController
+	commentCollection      *mongo.Collection
+	CommentRouteController routes.CommentRouteController
 )
 
 func init() {
@@ -53,7 +57,6 @@ func init() {
 
 	ctx = context.TODO()
 
-	// Connect to MongoDB
 	mongoconn := options.Client().ApplyURI(config.DBUri)
 	mongoclient, err := mongo.Connect(ctx, mongoconn)
 
@@ -67,7 +70,6 @@ func init() {
 
 	fmt.Println("MongoDB successfully connected...")
 
-	// Connect to Redis
 	redisclient = redis.NewClient(&redis.Options{
 		Addr: config.RedisUri,
 	})
@@ -83,7 +85,6 @@ func init() {
 
 	fmt.Println("Redis client connected successfully...")
 
-	// Collections
 	authCollection = mongoclient.Database("golang_mongodb").Collection("users")
 	userService = services.NewUserServiceImpl(authCollection, ctx)
 	authService = services.NewAuthService(authCollection, ctx)
@@ -93,11 +94,17 @@ func init() {
 	UserController = controllers.NewUserController(userService)
 	UserRouteController = routes.NewRouteUserController(UserController)
 
-	// 👇 Instantiate the Constructors
 	postCollection = mongoclient.Database("golang_mongodb").Collection("posts")
+	commentCollection = mongoclient.Database("golang_mongodb").Collection("comments")
+
 	postService = services.NewPostService(postCollection, ctx)
-	PostController = controllers.NewPostController(postService)
+	commentService = services.NewCommentService(commentCollection, postCollection, ctx)
+
+	PostController = controllers.NewPostController(postService, commentService)
 	PostRouteController = routes.NewPostControllerRoute(PostController)
+
+	CommentController = controllers.NewCommentController(commentService, postService)
+	CommentRouteController = routes.NewCommentControllerRoute(CommentController)
 
 	server = gin.Default()
 }
@@ -111,10 +118,8 @@ func main() {
 
 	defer mongoclient.Disconnect(ctx)
 
-	// Start gRPC server in a separate goroutine
 	go startGrpcServer(config)
 
-	// Start Gin server in the main goroutine
 	startGinServer(config)
 
 }
@@ -139,7 +144,6 @@ func startGrpcServer(config config.Config) {
 
 	pb.RegisterAuthServiceServer(grpcServer, authServer)
 	pb.RegisterUserServiceServer(grpcServer, userServer)
-	// 👇 Register the Post gRPC service
 	pb.RegisterPostServiceServer(grpcServer, postServer)
 	reflection.Register(grpcServer)
 
@@ -177,7 +181,7 @@ func startGinServer(config config.Config) {
 
 	AuthRouteController.AuthRoute(router, userService)
 	UserRouteController.UserRoute(router, userService)
-	// 👇 Post Route
 	PostRouteController.PostRoute(router)
+	CommentRouteController.CommentRoute(router, userService)
 	log.Fatal(server.Run(":" + config.Port))
 }
