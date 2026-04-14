@@ -104,13 +104,13 @@ func (cc *CommentController) GetCommentsByPostId(ctx *gin.Context) {
 		return
 	}
 
-	comments, err := cc.commentService.FindCommentsByPostId(postId, intPage, intLimit)
+	comments, total, err := cc.commentService.FindCommentsByPostId(postId, intPage, intLimit)
 	if err != nil {
 		ctx.JSON(http.StatusBadGateway, gin.H{"status": "fail", "message": err.Error()})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "results": len(comments), "data": comments})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "total": total, "results": len(comments), "data": comments})
 }
 
 func (cc *CommentController) DeleteComment(ctx *gin.Context) {

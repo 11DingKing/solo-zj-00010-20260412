@@ -24,7 +24,7 @@ type DBComment struct {
 }
 
 type UpdateCommentRequest struct {
-	Content   string    `json:"content,omitempty" bson:"content,omitempty" binding:"max=500"`
+	Content   string    `json:"content" bson:"content" binding:"required,max=500"`
 	UpdatedAt time.Time `json:"updated_at,omitempty" bson:"updated_at,omitempty"`
 }
 

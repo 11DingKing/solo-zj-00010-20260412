@@ -107,7 +107,7 @@ func (c *CommentServiceImpl) FindCommentById(id string) (*models.DBComment, erro
 	return comment, nil
 }
 
-func (c *CommentServiceImpl) FindCommentsByPostId(postId string, page int, limit int) ([]*models.DBComment, error) {
+func (c *CommentServiceImpl) FindCommentsByPostId(postId string, page int, limit int) ([]*models.DBComment, int64, error) {
 	if page == 0 {
 		page = 1
 	}
@@ -125,9 +125,14 @@ func (c *CommentServiceImpl) FindCommentsByPostId(postId string, page int, limit
 
 	query := bson.M{"postId": postId}
 
+	total, err := c.commentCollection.CountDocuments(c.ctx, query)
+	if err != nil {
+		return nil, 0, err
+	}
+
 	cursor, err := c.commentCollection.Find(c.ctx, query, &opt)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	defer cursor.Close(c.ctx)
@@ -139,21 +144,21 @@ func (c *CommentServiceImpl) FindCommentsByPostId(postId string, page int, limit
 		err := cursor.Decode(comment)
 
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 
 		comments = append(comments, comment)
 	}
 
 	if err := cursor.Err(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	if len(comments) == 0 {
-		return []*models.DBComment{}, nil
+		return []*models.DBComment{}, total, nil
 	}
 
-	return comments, nil
+	return comments, total, nil
 }
 
 func (c *CommentServiceImpl) CountCommentsByPostId(postId string) (int64, error) {
